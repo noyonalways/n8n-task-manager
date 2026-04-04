@@ -41,7 +41,7 @@ export function useTaskList(): TaskQueryState {
     error: query.error,
     refetch: query.refetch,
     refresh: async () => {
-      await queryClient.invalidateQueries({ queryKey: tasksQueryKey })
+      await queryClient.refetchQueries({ queryKey: tasksQueryKey, type: "active" })
     },
   }
 }
@@ -93,4 +93,3 @@ export function useTaskDelete(): TaskMutationState<{ id: number }, void> {
     reset: mutation.reset,
   }
 }
-

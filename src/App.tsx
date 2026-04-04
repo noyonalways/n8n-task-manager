@@ -40,7 +40,12 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { tasksQueryKey } from "@/features/tasks/tasks.queries"
-import { useTaskCreate, useTaskDelete, useTaskList, useTaskUpdate } from "@/hooks/task"
+import {
+  useTaskCreate,
+  useTaskDelete,
+  useTaskList,
+  useTaskUpdate,
+} from "@/hooks/task"
 import {
   PRIORITY_LABELS,
   STATUS_LABELS,
@@ -128,7 +133,7 @@ function StatusColumn({ status, tasks, children, footer }: StatusColumnProps) {
         </span>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden">
+      <div className="min-h-0 flex-1 overflow-y-auto pr-1 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="space-y-2.5">
           {children}
           {tasks.length === 0 ? (
@@ -154,16 +159,15 @@ function TaskCard({
   onDelete,
   renderEditForm,
 }: TaskCardProps) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable(
-    {
+  const { attributes, listeners, setNodeRef, transform, isDragging } =
+    useDraggable({
       id: task.id,
       data: {
         type: "task",
         taskId: task.id,
       },
       disabled: isEditing,
-    }
-  )
+    })
 
   const dragStyle: CSSProperties = {
     transform: CSS.Translate.toString(transform),
@@ -271,7 +275,9 @@ export function App() {
   const deleteTaskMutation = useTaskDelete()
 
   const tasks = tasksQuery.data ?? []
-  const [createLaneStatus, setCreateLaneStatus] = useState<TaskStatus | null>(null)
+  const [createLaneStatus, setCreateLaneStatus] = useState<TaskStatus | null>(
+    null
+  )
   const [createDraft, setCreateDraft] = useState<TaskDraft>({
     name: "",
     priority: "medium",
@@ -284,7 +290,9 @@ export function App() {
     status: "todo",
   })
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null)
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
+  )
 
   const isDark = useMemo(() => {
     if (theme === "dark") {
@@ -386,7 +394,11 @@ export function App() {
       queryClient.setQueryData<Task[]>(tasksQueryKey, (current) =>
         (current ?? []).map((task) =>
           task.id === taskId
-            ? { ...task, status: nextStatus, updatedAt: new Date().toISOString() }
+            ? {
+                ...task,
+                status: nextStatus,
+                updatedAt: new Date().toISOString(),
+              }
             : task
         )
       )
@@ -428,11 +440,11 @@ export function App() {
   }
 
   const activeDragTask = draggedTaskId
-    ? tasks.find((task) => String(task.id) === draggedTaskId) ?? null
+    ? (tasks.find((task) => String(task.id) === draggedTaskId) ?? null)
     : null
 
   return (
-    <div className="h-svh bg-gradient-to-b from-background to-muted/35 px-3 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-[calc(env(safe-area-inset-top)+8px)] sm:px-4 sm:py-6">
+    <div className="h-svh bg-gradient-to-b from-background to-muted/35 px-3 pt-[calc(env(safe-area-inset-top)+8px)] pb-[calc(env(safe-area-inset-bottom)+12px)] sm:px-4 sm:py-6">
       <main className="mx-auto flex h-full w-full max-w-[1400px] flex-col gap-4 sm:gap-5">
         <header className="sticky top-[env(safe-area-inset-top)] z-20 flex flex-col gap-3 rounded-3xl border border-border/70 bg-background/85 p-3 shadow-sm backdrop-blur sm:p-4">
           <div className="flex items-center justify-between gap-3">
@@ -442,7 +454,8 @@ export function App() {
                 Task Manager Board
               </h1>
               <p className="text-xs text-muted-foreground sm:text-sm">
-                Swipe lanes, drag cards, and manage tasks like a native board app.
+                Swipe lanes, drag cards, and manage tasks like a native board
+                app.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -461,14 +474,17 @@ export function App() {
                 onClick={toggleTheme}
                 className="h-9 gap-2 rounded-2xl"
               >
-                {isDark ? <SunDim className="size-4" /> : <MoonStars className="size-4" />}
-                <span className="hidden sm:inline">{isDark ? "Light Mode" : "Dark Mode"}</span>
+                {isDark ? (
+                  <SunDim className="size-4" />
+                ) : (
+                  <MoonStars className="size-4" />
+                )}
+                <span className="hidden sm:inline">
+                  {isDark ? "Light Mode" : "Dark Mode"}
+                </span>
               </Button>
             </div>
           </div>
-          {tasksQuery.isFetching ? (
-            <div className="text-xs text-muted-foreground">Syncing…</div>
-          ) : null}
         </header>
 
         <DndContext
@@ -478,148 +494,59 @@ export function App() {
           onDragEnd={handleDragEnd}
           onDragCancel={() => setDraggedTaskId(null)}
         >
-          <section className="-mx-1 min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto px-1 pb-2 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden">
+          <section className="-mx-1 min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto px-1 pb-2 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <div className="flex h-full gap-3">
-            {TASK_STATUSES.map((status) => {
-              const statusTasks = tasks.filter((task) => task.status === status)
-              const isCreatingHere = createLaneStatus === status
+              {TASK_STATUSES.map((status) => {
+                const statusTasks = tasks.filter(
+                  (task) => task.status === status
+                )
+                const isCreatingHere = createLaneStatus === status
 
-              return (
-                <div key={status} className="min-w-[84vw] flex-1 sm:min-w-[360px] lg:min-w-0">
-                  <StatusColumn
-                    status={status}
-                    tasks={statusTasks}
-                    footer={
-                      isCreatingHere ? (
-                        <form onSubmit={createNewTask} className="space-y-2">
-                          <div className="space-y-1.5">
-                            <Label className="sr-only" htmlFor={`create-task-name-${status}`}>
-                              Task name
-                            </Label>
-                            <Input
-                              id={`create-task-name-${status}`}
-                              value={createDraft.name}
-                              onChange={(event) =>
-                                setCreateDraft((current) => ({
-                                  ...current,
-                                  name: event.target.value,
-                                }))
-                              }
-                              placeholder="Task name"
-                              className="h-10 rounded-2xl"
-                              autoFocus
-                            />
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-2">
-                            <Select
-                              value={createDraft.priority}
-                              onValueChange={(value) =>
-                                setCreateDraft((current) => ({
-                                  ...current,
-                                  priority: value as TaskPriority,
-                                }))
-                              }
-                            >
-                              <SelectTrigger className="h-10 w-full rounded-2xl border border-input bg-background px-3">
-                                <SelectValue placeholder="Priority" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {TASK_PRIORITIES.map((priority) => (
-                                  <SelectItem key={priority} value={priority}>
-                                    {PRIORITY_LABELS[priority]}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-
-                            <Select
-                              value={createDraft.status}
-                              onValueChange={(value) =>
-                                setCreateDraft((current) => ({
-                                  ...current,
-                                  status: value as TaskStatus,
-                                }))
-                              }
-                            >
-                              <SelectTrigger className="h-10 w-full rounded-2xl border border-input bg-background px-3">
-                                <SelectValue placeholder="Status" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {TASK_STATUSES.map((value) => (
-                                  <SelectItem key={value} value={value}>
-                                    {STATUS_LABELS[value]}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-
-                          <div className="flex gap-2">
-                            <Button type="submit" className="h-10 flex-1 rounded-2xl">
-                              Create
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              className="h-10 rounded-2xl"
-                              onClick={() => setCreateLaneStatus(null)}
-                            >
-                              Cancel
-                            </Button>
-                          </div>
-                        </form>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="h-9 w-full justify-start gap-2 rounded-2xl text-muted-foreground hover:text-foreground"
-                          onClick={() => openCreateTask(status)}
-                        >
-                          <Plus className="size-4" />
-                          Add Task
-                        </Button>
-                      )
-                    }
+                return (
+                  <div
+                    key={status}
+                    className="min-w-[84vw] flex-1 sm:min-w-[360px] lg:min-w-0"
                   >
-                  {statusTasks.map((task) => {
-                    const isEditing = editingTaskId === task.id
+                    <StatusColumn
+                      status={status}
+                      tasks={statusTasks}
+                      footer={
+                        isCreatingHere ? (
+                          <form onSubmit={createNewTask} className="space-y-2">
+                            <div className="space-y-1.5">
+                              <Label
+                                className="sr-only"
+                                htmlFor={`create-task-name-${status}`}
+                              >
+                                Task name
+                              </Label>
+                              <Input
+                                id={`create-task-name-${status}`}
+                                value={createDraft.name}
+                                onChange={(event) =>
+                                  setCreateDraft((current) => ({
+                                    ...current,
+                                    name: event.target.value,
+                                  }))
+                                }
+                                placeholder="Task name"
+                                className="h-10 rounded-2xl"
+                                autoFocus
+                              />
+                            </div>
 
-                    return (
-                      <TaskCard
-                        key={task.id}
-                        task={task}
-                        isEditing={isEditing}
-                        isActiveDrag={draggedTaskId === String(task.id)}
-                        onEdit={startEditTask}
-                        onDelete={deleteTask}
-                        renderEditForm={() => (
-                          <div className="space-y-2">
-                            <input
-                              type="text"
-                              value={editDraft.name}
-                              onChange={(event) =>
-                                setEditDraft((current) => ({
-                                  ...current,
-                                  name: event.target.value,
-                                }))
-                              }
-                              className="h-9 w-full rounded-xl border border-input bg-background px-2 text-sm outline-none ring-ring transition focus:ring-2"
-                              aria-label="Edit task name"
-                            />
                             <div className="grid grid-cols-2 gap-2">
                               <Select
-                                value={editDraft.priority}
+                                value={createDraft.priority}
                                 onValueChange={(value) =>
-                                  setEditDraft((current) => ({
+                                  setCreateDraft((current) => ({
                                     ...current,
                                     priority: value as TaskPriority,
                                   }))
                                 }
                               >
-                                <SelectTrigger className="h-9 w-full rounded-xl border border-input bg-background px-2 text-sm">
-                                  <SelectValue />
+                                <SelectTrigger className="h-10 w-full rounded-2xl border border-input bg-background px-3">
+                                  <SelectValue placeholder="Priority" />
                                 </SelectTrigger>
                                 <SelectContent>
                                   {TASK_PRIORITIES.map((priority) => (
@@ -629,17 +556,18 @@ export function App() {
                                   ))}
                                 </SelectContent>
                               </Select>
+
                               <Select
-                                value={editDraft.status}
+                                value={createDraft.status}
                                 onValueChange={(value) =>
-                                  setEditDraft((current) => ({
+                                  setCreateDraft((current) => ({
                                     ...current,
                                     status: value as TaskStatus,
                                   }))
                                 }
                               >
-                                <SelectTrigger className="h-9 w-full rounded-xl border border-input bg-background px-2 text-sm">
-                                  <SelectValue />
+                                <SelectTrigger className="h-10 w-full rounded-2xl border border-input bg-background px-3">
+                                  <SelectValue placeholder="Status" />
                                 </SelectTrigger>
                                 <SelectContent>
                                   {TASK_STATUSES.map((value) => (
@@ -650,33 +578,135 @@ export function App() {
                                 </SelectContent>
                               </Select>
                             </div>
+
                             <div className="flex gap-2">
                               <Button
-                                size="xs"
-                                onClick={() => saveTask(task.id)}
-                                className="h-8 gap-1 rounded-xl"
+                                type="submit"
+                                className="h-10 flex-1 rounded-2xl"
                               >
-                                <CheckCircle className="size-3.5" />
-                                Save
+                                Create
                               </Button>
                               <Button
-                                size="xs"
+                                type="button"
                                 variant="ghost"
-                                onClick={() => setEditingTaskId(null)}
-                                className="h-8 rounded-xl"
+                                className="h-10 rounded-2xl"
+                                onClick={() => setCreateLaneStatus(null)}
                               >
                                 Cancel
                               </Button>
                             </div>
-                          </div>
-                        )}
-                      />
-                    )
-                  })}
-                  </StatusColumn>
-                </div>
-              )
-            })}
+                          </form>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-9 w-full justify-start gap-2 rounded-2xl text-muted-foreground hover:text-foreground"
+                            onClick={() => openCreateTask(status)}
+                          >
+                            <Plus className="size-4" />
+                            Add Task
+                          </Button>
+                        )
+                      }
+                    >
+                      {statusTasks.map((task) => {
+                        const isEditing = editingTaskId === task.id
+
+                        return (
+                          <TaskCard
+                            key={task.id}
+                            task={task}
+                            isEditing={isEditing}
+                            isActiveDrag={draggedTaskId === String(task.id)}
+                            onEdit={startEditTask}
+                            onDelete={deleteTask}
+                            renderEditForm={() => (
+                              <div className="space-y-2">
+                                <input
+                                  type="text"
+                                  value={editDraft.name}
+                                  onChange={(event) =>
+                                    setEditDraft((current) => ({
+                                      ...current,
+                                      name: event.target.value,
+                                    }))
+                                  }
+                                  className="h-9 w-full rounded-xl border border-input bg-background px-2 text-sm ring-ring transition outline-none focus:ring-2"
+                                  aria-label="Edit task name"
+                                />
+                                <div className="grid grid-cols-2 gap-2">
+                                  <Select
+                                    value={editDraft.priority}
+                                    onValueChange={(value) =>
+                                      setEditDraft((current) => ({
+                                        ...current,
+                                        priority: value as TaskPriority,
+                                      }))
+                                    }
+                                  >
+                                    <SelectTrigger className="h-9 w-full rounded-xl border border-input bg-background px-2 text-sm">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {TASK_PRIORITIES.map((priority) => (
+                                        <SelectItem
+                                          key={priority}
+                                          value={priority}
+                                        >
+                                          {PRIORITY_LABELS[priority]}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                  <Select
+                                    value={editDraft.status}
+                                    onValueChange={(value) =>
+                                      setEditDraft((current) => ({
+                                        ...current,
+                                        status: value as TaskStatus,
+                                      }))
+                                    }
+                                  >
+                                    <SelectTrigger className="h-9 w-full rounded-xl border border-input bg-background px-2 text-sm">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {TASK_STATUSES.map((value) => (
+                                        <SelectItem key={value} value={value}>
+                                          {STATUS_LABELS[value]}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                                <div className="flex gap-2">
+                                  <Button
+                                    size="xs"
+                                    onClick={() => saveTask(task.id)}
+                                    className="h-8 gap-1 rounded-xl"
+                                  >
+                                    <CheckCircle className="size-3.5" />
+                                    Save
+                                  </Button>
+                                  <Button
+                                    size="xs"
+                                    variant="ghost"
+                                    onClick={() => setEditingTaskId(null)}
+                                    className="h-8 rounded-xl"
+                                  >
+                                    Cancel
+                                  </Button>
+                                </div>
+                              </div>
+                            )}
+                          />
+                        )
+                      })}
+                    </StatusColumn>
+                  </div>
+                )
+              })}
             </div>
           </section>
           <DragOverlay>

@@ -60,7 +60,10 @@ export function useCreateTaskMutation() {
       })
     },
     onSettled: () => {
-      return queryClient.invalidateQueries({ queryKey: tasksQueryKey })
+      return queryClient.invalidateQueries({
+        queryKey: tasksQueryKey,
+        refetchType: "none",
+      })
     },
   })
 }
@@ -105,7 +108,10 @@ export function useUpdateTaskMutation() {
       })
     },
     onSettled: () => {
-      return queryClient.invalidateQueries({ queryKey: tasksQueryKey })
+      return queryClient.invalidateQueries({
+        queryKey: tasksQueryKey,
+        refetchType: "none",
+      })
     },
   })
 }
@@ -131,7 +137,10 @@ export function useDeleteTaskMutation() {
       }
     },
     onSettled: () => {
-      return queryClient.invalidateQueries({ queryKey: tasksQueryKey })
+      return queryClient.invalidateQueries({
+        queryKey: tasksQueryKey,
+        refetchType: "none",
+      })
     },
   })
 }

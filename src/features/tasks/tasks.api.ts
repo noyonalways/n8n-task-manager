@@ -73,7 +73,7 @@ export async function createTaskApi(input: CreateTaskInput): Promise<Task> {
 }
 
 export async function updateTaskApi(input: UpdateTaskInput): Promise<Task> {
-  const response = await http.patch<TaskDto>(`${env.tasksPatchPath}/${input.id}`, {
+  const response = await http.post<TaskDto>(`${env.tasksPatchPath}/${input.id}`, {
     name: input.name,
     status: input.status,
     priority: input.priority,
