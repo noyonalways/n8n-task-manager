@@ -5,7 +5,7 @@ export type TaskStatus = (typeof TASK_STATUSES)[number]
 export type TaskPriority = (typeof TASK_PRIORITIES)[number]
 
 export type Task = {
-  id: string
+  id: number
   name: string
   status: TaskStatus
   priority: TaskPriority
@@ -31,9 +31,10 @@ export function createTask(input: {
   status?: TaskStatus
 }): Task {
   const now = new Date().toISOString()
+  const tempId = -(Date.now() + Math.floor(Math.random() * 1000))
 
   return {
-    id: crypto.randomUUID(),
+    id: tempId,
     name: input.name.trim(),
     priority: input.priority,
     status: input.status ?? "todo",

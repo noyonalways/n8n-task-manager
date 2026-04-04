@@ -122,10 +122,15 @@
   * {
     @apply border-border outline-ring/50;
     }
-  body {
-    @apply bg-background text-foreground;
-    }
   html {
     @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+    scrollbar-gutter: stable;
+    }
+  body {
+    @apply bg-background text-foreground;
+    overscroll-behavior-y: contain;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
     }
 }

@@ -1,5 +1,5 @@
 import {
-  closestCorners,
+  closestCenter,
   DndContext,
   DragOverlay,
   PointerSensor,
@@ -10,12 +10,15 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core"
 import { CSS } from "@dnd-kit/utilities"
+import { useQueryClient } from "@tanstack/react-query"
 import {
   CalendarDots,
   CheckCircle,
   Circle,
   ClockCountdown,
+  DotsSixVertical,
   FlagPennant,
+  Kanban,
   MoonStars,
   PencilSimpleLine,
   Plus,
@@ -27,6 +30,8 @@ import type { CSSProperties, FormEvent, ReactNode } from "react"
 
 import { useTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
@@ -34,10 +39,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { tasksQueryKey } from "@/features/tasks/tasks.queries"
+import { useTaskCreate, useTaskDelete, useTaskList, useTaskUpdate } from "@/hooks/task"
 import {
-  createTask,
   PRIORITY_LABELS,
-  sampleTasks,
   STATUS_LABELS,
   TASK_PRIORITIES,
   TASK_STATUSES,
@@ -57,6 +62,7 @@ type StatusColumnProps = {
   status: TaskStatus
   tasks: Task[]
   children: ReactNode
+  footer: ReactNode
 }
 
 type TaskCardProps = {
@@ -64,7 +70,7 @@ type TaskCardProps = {
   isEditing: boolean
   isActiveDrag: boolean
   onEdit: (task: Task) => void
-  onDelete: (taskId: string) => void
+  onDelete: (taskId: number) => void
   renderEditForm: (task: Task) => ReactNode
 }
 
@@ -82,6 +88,16 @@ function getPriorityBadgeClass(priority: TaskPriority) {
   return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
 }
 
+function getLaneClass(status: TaskStatus) {
+  if (status === "todo") {
+    return "border-sky-200/70 bg-sky-50/70 dark:border-sky-500/30 dark:bg-sky-500/10"
+  }
+  if (status === "in-progress") {
+    return "border-violet-200/70 bg-violet-50/70 dark:border-violet-500/30 dark:bg-violet-500/10"
+  }
+  return "border-emerald-200/70 bg-emerald-50/70 dark:border-emerald-500/30 dark:bg-emerald-500/10"
+}
+
 function getStatusIconNode(status: TaskStatus, className: string) {
   if (status === "todo") {
     return <Circle className={className} weight="duotone" />
@@ -92,7 +108,7 @@ function getStatusIconNode(status: TaskStatus, className: string) {
   return <CheckCircle className={className} weight="duotone" />
 }
 
-function StatusColumn({ status, tasks, children }: StatusColumnProps) {
+function StatusColumn({ status, tasks, children, footer }: StatusColumnProps) {
   const { isOver, setNodeRef } = useDroppable({
     id: status,
   })
@@ -100,24 +116,31 @@ function StatusColumn({ status, tasks, children }: StatusColumnProps) {
   return (
     <div
       ref={setNodeRef}
-      className={`rounded-2xl border bg-card p-3 transition sm:p-4 ${isOver ? "border-primary ring-2 ring-primary/30" : "border-border"}`}
+      className={`flex h-full snap-start flex-col rounded-3xl border p-3 shadow-sm transition sm:p-4 ${getLaneClass(status)} ${isOver ? "ring-2 ring-primary/40" : ""}`}
     >
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex items-center justify-between border-b border-black/5 pb-2 dark:border-white/10">
         <h2 className="flex items-center gap-2 text-sm font-semibold sm:text-base">
-          {getStatusIconNode(status, "size-4 text-muted-foreground")}
+          {getStatusIconNode(status, "size-4")}
           {STATUS_LABELS[status]}
         </h2>
-        <span className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">
+        <span className="rounded-full bg-background/80 px-2 py-1 text-xs text-muted-foreground">
           {tasks.length}
         </span>
       </div>
-      <div className="space-y-2">
-        {children}
-        {tasks.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border bg-background p-3 text-xs text-muted-foreground">
-            Drop tasks here.
-          </p>
-        ) : null}
+
+      <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden">
+        <div className="space-y-2.5">
+          {children}
+          {tasks.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-border/60 bg-background/80 p-3 text-xs text-muted-foreground">
+              Drop tasks here.
+            </p>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="mt-3 border-t border-black/5 pt-2 dark:border-white/10">
+        {footer}
       </div>
     </div>
   )
@@ -148,7 +171,7 @@ function TaskCard({
 
   if (isEditing) {
     return (
-      <article className="rounded-xl border border-border bg-background p-3">
+      <article className="rounded-2xl border border-border/70 bg-background p-3 shadow-xs">
         {renderEditForm(task)}
       </article>
     )
@@ -158,11 +181,11 @@ function TaskCard({
     <article
       ref={setNodeRef}
       style={dragStyle}
-      className={`rounded-xl border bg-background p-3 transition ${isDragging || isActiveDrag ? "border-primary/60 opacity-60 shadow-lg" : "border-border"}`}
+      className={`rounded-2xl border bg-background p-3 shadow-xs transition ${isDragging || isActiveDrag ? "border-primary/60 opacity-60 shadow-lg" : "border-border/70"}`}
     >
       <div className="space-y-2">
         <div className="flex items-start justify-between gap-2">
-          <p className="text-sm font-medium">{task.name}</p>
+          <p className="line-clamp-2 text-sm font-semibold">{task.name}</p>
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${getPriorityBadgeClass(task.priority)}`}
           >
@@ -184,12 +207,12 @@ function TaskCard({
             Status: {STATUS_LABELS[task.status]}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             variant="outline"
             size="xs"
             onClick={() => onEdit(task)}
-            className="gap-1"
+            className="h-7 gap-1 rounded-xl"
           >
             <PencilSimpleLine className="size-3.5" />
             Edit
@@ -198,7 +221,7 @@ function TaskCard({
             variant="destructive"
             size="xs"
             onClick={() => onDelete(task.id)}
-            className="gap-1"
+            className="h-7 gap-1 rounded-xl"
           >
             <Trash className="size-3.5" />
             Delete
@@ -206,10 +229,11 @@ function TaskCard({
           <Button
             variant="ghost"
             size="xs"
-            className="cursor-grab gap-1 active:cursor-grabbing"
+            className="h-7 cursor-grab gap-1 rounded-xl px-2.5 active:cursor-grabbing"
             {...listeners}
             {...attributes}
           >
+            <DotsSixVertical className="size-3.5" />
             Move
           </Button>
         </div>
@@ -224,7 +248,7 @@ function DragPreviewCard({ task }: { task: Task | null }) {
   }
 
   return (
-    <article className="w-[280px] rounded-xl border border-primary/60 bg-background p-3 shadow-xl">
+    <article className="w-[280px] rounded-2xl border border-primary/60 bg-background p-3 shadow-xl">
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-medium">{task.name}</p>
         <span
@@ -240,11 +264,20 @@ function DragPreviewCard({ task }: { task: Task | null }) {
 
 export function App() {
   const { theme, setTheme } = useTheme()
-  const [tasks, setTasks] = useState<Task[]>(sampleTasks)
-  const [newTaskName, setNewTaskName] = useState("")
-  const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>("medium")
-  const [newTaskStatus, setNewTaskStatus] = useState<TaskStatus>("todo")
-  const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  const tasksQuery = useTaskList()
+  const createTaskMutation = useTaskCreate()
+  const updateTaskMutation = useTaskUpdate()
+  const deleteTaskMutation = useTaskDelete()
+
+  const tasks = tasksQuery.data ?? []
+  const [createLaneStatus, setCreateLaneStatus] = useState<TaskStatus | null>(null)
+  const [createDraft, setCreateDraft] = useState<TaskDraft>({
+    name: "",
+    priority: "medium",
+    status: "todo",
+  })
+  const [editingTaskId, setEditingTaskId] = useState<number | null>(null)
   const [editDraft, setEditDraft] = useState<TaskDraft>({
     name: "",
     priority: "medium",
@@ -264,24 +297,28 @@ export function App() {
     return window.matchMedia("(prefers-color-scheme: dark)").matches
   }, [theme])
 
+  function openCreateTask(status: TaskStatus) {
+    setCreateDraft({
+      name: "",
+      priority: "medium",
+      status,
+    })
+    setCreateLaneStatus(status)
+  }
+
   function createNewTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const name = newTaskName.trim()
+    const name = createDraft.name.trim()
     if (!name) {
       return
     }
 
-    setTasks((currentTasks) => [
-      createTask({
-        name,
-        priority: newTaskPriority,
-        status: newTaskStatus,
-      }),
-      ...currentTasks,
-    ])
-    setNewTaskName("")
-    setNewTaskPriority("medium")
-    setNewTaskStatus("todo")
+    createTaskMutation.mutate({
+      name,
+      priority: createDraft.priority,
+      status: createDraft.status,
+    })
+    setCreateLaneStatus(null)
   }
 
   function startEditTask(task: Task) {
@@ -293,43 +330,75 @@ export function App() {
     })
   }
 
-  function saveTask(taskId: string) {
+  function saveTask(taskId: number) {
     const trimmedName = editDraft.name.trim()
     if (!trimmedName) {
       return
     }
 
-    setTasks((currentTasks) =>
-      currentTasks.map((task) =>
-        task.id === taskId
-          ? {
-              ...task,
-              name: trimmedName,
-              priority: editDraft.priority,
-              status: editDraft.status,
-              updatedAt: new Date().toISOString(),
-            }
-          : task
+    if (taskId < 0) {
+      queryClient.setQueryData<Task[]>(tasksQueryKey, (current) =>
+        (current ?? []).map((task) =>
+          task.id === taskId
+            ? {
+                ...task,
+                name: trimmedName,
+                priority: editDraft.priority,
+                status: editDraft.status,
+                updatedAt: new Date().toISOString(),
+              }
+            : task
+        )
       )
-    )
+      setEditingTaskId(null)
+      return
+    }
+
+    updateTaskMutation.mutate({
+      id: taskId,
+      name: trimmedName,
+      priority: editDraft.priority,
+      status: editDraft.status,
+    })
     setEditingTaskId(null)
   }
 
-  function deleteTask(taskId: string) {
-    setTasks((currentTasks) => currentTasks.filter((task) => task.id !== taskId))
+  function deleteTask(taskId: number) {
+    if (taskId < 0) {
+      queryClient.setQueryData<Task[]>(tasksQueryKey, (current) =>
+        (current ?? []).filter((task) => task.id !== taskId)
+      )
+      return
+    }
+    deleteTaskMutation.mutate({ id: taskId })
     if (editingTaskId === taskId) {
       setEditingTaskId(null)
     }
   }
 
-  function moveTask(taskId: string, nextStatus: TaskStatus) {
-    setTasks((currentTasks) =>
-      currentTasks.map((task) =>
-        task.id === taskId && task.status !== nextStatus
-          ? { ...task, status: nextStatus, updatedAt: new Date().toISOString() }
-          : task
+  function moveTask(taskId: number, nextStatus: TaskStatus) {
+    const target = tasks.find((task) => task.id === taskId)
+    if (!target) {
+      return
+    }
+
+    if (taskId < 0) {
+      queryClient.setQueryData<Task[]>(tasksQueryKey, (current) =>
+        (current ?? []).map((task) =>
+          task.id === taskId
+            ? { ...task, status: nextStatus, updatedAt: new Date().toISOString() }
+            : task
+        )
       )
-    )
+      return
+    }
+
+    updateTaskMutation.mutate({
+      id: taskId,
+      name: target.name,
+      priority: target.priority,
+      status: nextStatus,
+    })
   }
 
   function toggleTheme() {
@@ -350,91 +419,170 @@ export function App() {
 
     const nextStatus = String(overId) as TaskStatus
     if (TASK_STATUSES.includes(nextStatus)) {
-      moveTask(activeTaskId, nextStatus)
+      const numericId = Number(activeTaskId)
+      if (!Number.isNaN(numericId)) {
+        moveTask(numericId, nextStatus)
+      }
     }
     setDraggedTaskId(null)
   }
 
   const activeDragTask = draggedTaskId
-    ? tasks.find((task) => task.id === draggedTaskId) ?? null
+    ? tasks.find((task) => String(task.id) === draggedTaskId) ?? null
     : null
 
   return (
-    <div className="min-h-svh bg-background px-3 py-4 sm:px-4 sm:py-6">
-      <main className="mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-6">
-        <header className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 sm:p-4">
+    <div className="h-svh bg-gradient-to-b from-background to-muted/35 px-3 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-[calc(env(safe-area-inset-top)+8px)] sm:px-4 sm:py-6">
+      <main className="mx-auto flex h-full w-full max-w-[1400px] flex-col gap-4 sm:gap-5">
+        <header className="sticky top-[env(safe-area-inset-top)] z-20 flex flex-col gap-3 rounded-3xl border border-border/70 bg-background/85 p-3 shadow-sm backdrop-blur sm:p-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h1 className="text-lg font-semibold sm:text-xl">Task Manager Board</h1>
+              <h1 className="flex items-center gap-2 text-lg font-semibold sm:text-xl">
+                <Kanban className="size-5" />
+                Task Manager Board
+              </h1>
               <p className="text-xs text-muted-foreground sm:text-sm">
-                Mobile-first task tracking with drag-and-drop status workflow.
+                Swipe lanes, drag cards, and manage tasks like a native board app.
               </p>
             </div>
-            <Button variant="outline" size="sm" onClick={toggleTheme} className="gap-2">
-              {isDark ? <SunDim className="size-4" /> : <MoonStars className="size-4" />}
-              {isDark ? "Light Mode" : "Dark Mode"}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void tasksQuery.refresh()}
+                className="h-9 rounded-2xl"
+                disabled={tasksQuery.isFetching}
+              >
+                {tasksQuery.isFetching ? "Refreshing..." : "Refresh"}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={toggleTheme}
+                className="h-9 gap-2 rounded-2xl"
+              >
+                {isDark ? <SunDim className="size-4" /> : <MoonStars className="size-4" />}
+                <span className="hidden sm:inline">{isDark ? "Light Mode" : "Dark Mode"}</span>
+              </Button>
+            </div>
           </div>
-
-          <form onSubmit={createNewTask} className="grid gap-2 sm:grid-cols-4">
-            <input
-              type="text"
-              value={newTaskName}
-              onChange={(event) => setNewTaskName(event.target.value)}
-              placeholder="Task name"
-              className="h-10 rounded-xl border border-input bg-background px-3 text-sm outline-none ring-ring transition focus:ring-2"
-              aria-label="Task name"
-            />
-            <Select
-              value={newTaskPriority}
-              onValueChange={(value) => setNewTaskPriority(value as TaskPriority)}
-            >
-              <SelectTrigger className="h-10 w-full rounded-xl border border-input bg-background px-3">
-                <SelectValue placeholder="Priority" />
-              </SelectTrigger>
-              <SelectContent>
-                {TASK_PRIORITIES.map((priority) => (
-                  <SelectItem key={priority} value={priority}>
-                    {PRIORITY_LABELS[priority]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select
-              value={newTaskStatus}
-              onValueChange={(value) => setNewTaskStatus(value as TaskStatus)}
-            >
-              <SelectTrigger className="h-10 w-full rounded-xl border border-input bg-background px-3">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                {TASK_STATUSES.map((status) => (
-                  <SelectItem key={status} value={status}>
-                    {STATUS_LABELS[status]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button type="submit" className="h-10 gap-2">
-              <Plus className="size-4" />
-              Add Task
-            </Button>
-          </form>
+          {tasksQuery.isFetching ? (
+            <div className="text-xs text-muted-foreground">Syncing…</div>
+          ) : null}
         </header>
 
         <DndContext
           sensors={sensors}
-          collisionDetection={closestCorners}
+          collisionDetection={closestCenter}
           onDragStart={(event) => handleDragStart(String(event.active.id))}
           onDragEnd={handleDragEnd}
           onDragCancel={() => setDraggedTaskId(null)}
         >
-          <section className="grid gap-3 md:grid-cols-3">
+          <section className="-mx-1 min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto px-1 pb-2 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden">
+            <div className="flex h-full gap-3">
             {TASK_STATUSES.map((status) => {
               const statusTasks = tasks.filter((task) => task.status === status)
+              const isCreatingHere = createLaneStatus === status
 
               return (
-                <StatusColumn key={status} status={status} tasks={statusTasks}>
+                <div key={status} className="min-w-[84vw] flex-1 sm:min-w-[360px] lg:min-w-0">
+                  <StatusColumn
+                    status={status}
+                    tasks={statusTasks}
+                    footer={
+                      isCreatingHere ? (
+                        <form onSubmit={createNewTask} className="space-y-2">
+                          <div className="space-y-1.5">
+                            <Label className="sr-only" htmlFor={`create-task-name-${status}`}>
+                              Task name
+                            </Label>
+                            <Input
+                              id={`create-task-name-${status}`}
+                              value={createDraft.name}
+                              onChange={(event) =>
+                                setCreateDraft((current) => ({
+                                  ...current,
+                                  name: event.target.value,
+                                }))
+                              }
+                              placeholder="Task name"
+                              className="h-10 rounded-2xl"
+                              autoFocus
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <Select
+                              value={createDraft.priority}
+                              onValueChange={(value) =>
+                                setCreateDraft((current) => ({
+                                  ...current,
+                                  priority: value as TaskPriority,
+                                }))
+                              }
+                            >
+                              <SelectTrigger className="h-10 w-full rounded-2xl border border-input bg-background px-3">
+                                <SelectValue placeholder="Priority" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {TASK_PRIORITIES.map((priority) => (
+                                  <SelectItem key={priority} value={priority}>
+                                    {PRIORITY_LABELS[priority]}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+
+                            <Select
+                              value={createDraft.status}
+                              onValueChange={(value) =>
+                                setCreateDraft((current) => ({
+                                  ...current,
+                                  status: value as TaskStatus,
+                                }))
+                              }
+                            >
+                              <SelectTrigger className="h-10 w-full rounded-2xl border border-input bg-background px-3">
+                                <SelectValue placeholder="Status" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {TASK_STATUSES.map((value) => (
+                                  <SelectItem key={value} value={value}>
+                                    {STATUS_LABELS[value]}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+
+                          <div className="flex gap-2">
+                            <Button type="submit" className="h-10 flex-1 rounded-2xl">
+                              Create
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              className="h-10 rounded-2xl"
+                              onClick={() => setCreateLaneStatus(null)}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        </form>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-9 w-full justify-start gap-2 rounded-2xl text-muted-foreground hover:text-foreground"
+                          onClick={() => openCreateTask(status)}
+                        >
+                          <Plus className="size-4" />
+                          Add Task
+                        </Button>
+                      )
+                    }
+                  >
                   {statusTasks.map((task) => {
                     const isEditing = editingTaskId === task.id
 
@@ -443,7 +591,7 @@ export function App() {
                         key={task.id}
                         task={task}
                         isEditing={isEditing}
-                        isActiveDrag={draggedTaskId === task.id}
+                        isActiveDrag={draggedTaskId === String(task.id)}
                         onEdit={startEditTask}
                         onDelete={deleteTask}
                         renderEditForm={() => (
@@ -457,7 +605,7 @@ export function App() {
                                   name: event.target.value,
                                 }))
                               }
-                              className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm outline-none ring-ring transition focus:ring-2"
+                              className="h-9 w-full rounded-xl border border-input bg-background px-2 text-sm outline-none ring-ring transition focus:ring-2"
                               aria-label="Edit task name"
                             />
                             <div className="grid grid-cols-2 gap-2">
@@ -470,7 +618,7 @@ export function App() {
                                   }))
                                 }
                               >
-                                <SelectTrigger className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm">
+                                <SelectTrigger className="h-9 w-full rounded-xl border border-input bg-background px-2 text-sm">
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -490,7 +638,7 @@ export function App() {
                                   }))
                                 }
                               >
-                                <SelectTrigger className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm">
+                                <SelectTrigger className="h-9 w-full rounded-xl border border-input bg-background px-2 text-sm">
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -503,7 +651,11 @@ export function App() {
                               </Select>
                             </div>
                             <div className="flex gap-2">
-                              <Button size="xs" onClick={() => saveTask(task.id)} className="gap-1">
+                              <Button
+                                size="xs"
+                                onClick={() => saveTask(task.id)}
+                                className="h-8 gap-1 rounded-xl"
+                              >
                                 <CheckCircle className="size-3.5" />
                                 Save
                               </Button>
@@ -511,6 +663,7 @@ export function App() {
                                 size="xs"
                                 variant="ghost"
                                 onClick={() => setEditingTaskId(null)}
+                                className="h-8 rounded-xl"
                               >
                                 Cancel
                               </Button>
@@ -520,9 +673,11 @@ export function App() {
                       />
                     )
                   })}
-                </StatusColumn>
+                  </StatusColumn>
+                </div>
               )
             })}
+            </div>
           </section>
           <DragOverlay>
             <DragPreviewCard task={activeDragTask} />
